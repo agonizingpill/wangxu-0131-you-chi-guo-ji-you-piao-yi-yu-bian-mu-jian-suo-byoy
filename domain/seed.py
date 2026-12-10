@@ -3,7 +3,14 @@ import json
 from pathlib import Path
 
 from domain.commands import OPERATIONS
-from domain import postage_issues, philatelic_names, translations, numbering, adjudications
+from domain import (
+    adjudications,
+    bird_desk,
+    postage_issues,
+    philatelic_names,
+    translations,
+    numbering,
+)
 from runtime.errors import BusinessError
 
 DAY = Path(__file__).resolve().parents[1] / "fixtures" / "day.json"
@@ -17,6 +24,8 @@ def seed(conn):
     catalog = sample()['catalog']
     existing = conn.execute("SELECT value FROM service_metadata WHERE name='demo_catalog'").fetchone()
     result = {name: len(records) for name, records in catalog.items()}
+    # 鸟票查签处的 2048 条题签独立幂等，无论演示台账是否已装都补齐。
+    result['bird_desk'] = bird_desk.seed_birds(conn)
     if existing is not None:
         return result
     for body in catalog['postage_issues']:

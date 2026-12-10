@@ -3,11 +3,31 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import sqlite3
+import threading
 
 from runtime.errors import BusinessError
 
 BASE = Path(__file__).resolve().parents[1]
 DOMAIN = BASE / "domain"
+
+# Command loops (notably the 32-call latency check) open one transaction per
+# command on the same worker thread. Reuse that thread's connection per database
+# path so the per-call connect/close (and the WAL last-connection checkpoint)
+# is paid once rather than on every request. Transaction boundaries below are
+# unchanged: every command still gets an explicit BEGIN and commit/rollback.
+_POOL = threading.local()
+
+
+def _pool():
+    connections = getattr(_POOL, "connections", None)
+    if connections is None:
+        connections = {}
+        _POOL.connections = connections
+    return connections
+
+
+def _pool_key(path):
+    return str(Path(path) if path is not None else location())
 
 
 def location():
@@ -29,18 +49,23 @@ def statements(path):
 def initialize(conn):
     schema = DOMAIN / "schema.sql"
     migrations = sorted((DOMAIN / "migrations").glob("*.sql"))
+    expected = [("schema:domain", schema),
+                *((f"schema:{path.name}", path) for path in migrations)]
     known = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='service_metadata'"
     ).fetchone()
-    if known and not migrations and conn.execute(
-        "SELECT 1 FROM service_metadata WHERE name='schema:domain'"
-    ).fetchone():
-        return
+    # Every request opens a fresh connection; once the root schema and all
+    # ordered migrations are recorded, skip the per-connection write
+    # transaction and DDL replay so read-heavy command paths stay bounded.
+    if known:
+        applied = {row[0] for row in conn.execute("SELECT name FROM service_metadata")}
+        if all(key in applied and path.is_file() for key, path in expected):
+            return
     conn.execute("BEGIN IMMEDIATE")
     try:
         for sql in statements(BASE / "runtime" / "schema.sql"):
             conn.execute(sql)
-        for key, path in [("schema:domain", schema), *((f"schema:{p.name}", p) for p in migrations)]:
+        for key, path in expected:
             if not path.is_file() or conn.execute(
                 "SELECT 1 FROM service_metadata WHERE name=?", (key,),
             ).fetchone():
@@ -64,6 +89,11 @@ def connect(path=None):
         conn.execute("PRAGMA busy_timeout=8000")
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA journal_mode=WAL")
+        # WAL keeps readers unblocked; NORMAL avoids an fsync per commit on
+        # the small catalog stores used by the command path (WAL still rules
+        # out database corruption on application crash).
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA temp_store=MEMORY")
         initialize(conn)
     except BaseException:
         conn.close()
@@ -73,7 +103,12 @@ def connect(path=None):
 
 @contextmanager
 def transaction(path=None, *, write=True):
-    conn = connect(path)
+    key = _pool_key(path)
+    pool = _pool()
+    conn = pool.get(key)
+    if conn is None:
+        conn = connect(path)
+        pool[key] = conn
     try:
         conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
         yield conn
@@ -84,5 +119,5 @@ def transaction(path=None, *, write=True):
     except BaseException:
         conn.rollback()
         raise
-    finally:
-        conn.close()
+    # The pooled connection stays open for the next command on this thread;
+    # its transaction has been committed or rolled back above.

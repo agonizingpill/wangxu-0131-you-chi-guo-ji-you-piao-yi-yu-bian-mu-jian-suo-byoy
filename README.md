@@ -31,6 +31,10 @@ curl http://127.0.0.1:19810/health
 
 在线算法采用语种优先词元覆盖、按轴齿孔邻域和版次 disambiguation。有效记录、修订证据和操作回执经 SQLite WAL 持久化；命令执行和审计提交在同一事务。接口可用相应 `get-*`、`browse-*` 和 `revisions-*` 命令复核旧值与修订来源。
 
+## 鸟票来信查签条（Solo-BingwuYear-11 / wangxu-0131）
+
+邮商异语题签检索处为鸟票读者处理来信：馆内 2048 条题签含 16 种鸟票的中英核准题签。`open-bird-letter` 凭来信号与鸟名开签条，`get-bird-letter` 报信号读回快照；同一来信号重试不新增签条。唯一鸟名中英两查都回到那枚票及仍核准的另一语题签；燕子同名时在邮商手记单枚线索（把握不大）与馆藏原册套票线索（记录清楚、只到整套）之间裁决一条，签上标明 `stamp`/`set` 层别，不把整套写成单枚。`register-bird-rename` 登记晚到改名并把依据旧名的译签标为 `invalidated`，旧签快照不变，其他鸟译签照常。十六鸟×中英 32 查的 p95 预算为 12ms：`python3 bench_bird_desk.py`，场景测试见 `tests/test_bird_desk.py`，契约详见 [docs/bird-desk.md](docs/bird-desk.md)，`python3 -m app bird-demo` 可回放完整旅程。
+
 `fixtures/day.json` 包含虚构业务样例、操作和预期响应。第二次运行 `seed` 保留在线修订。`demo` 使用独立临时数据库并逐步输出 JSON。
 
 容器包含 API、HTTP 网关、后台检查、SQLite 一致性备份与审计处理。默认数据库为 `data/service.sqlite3`。本地操作与容器的配置方法见 [运行手册](docs/operating.md)。项目采用 [MIT License](LICENSE)。

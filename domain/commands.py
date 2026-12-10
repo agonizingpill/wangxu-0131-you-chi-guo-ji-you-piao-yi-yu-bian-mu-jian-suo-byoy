@@ -1,5 +1,12 @@
 """Operating permissions and route names for the service."""
-from domain import postage_issues, philatelic_names, translations, numbering, adjudications
+from domain import (
+    adjudications,
+    bird_desk,
+    numbering,
+    philatelic_names,
+    postage_issues,
+    translations,
+)
 
 ALL = ('admin', 'operator', 'viewer')
 TEAM = ('admin', 'operator')
@@ -41,7 +48,86 @@ OPERATIONS = {
     'revisions-inspection-receipt': (adjudications.revisions, TEAM),
     'get-inspection-receipt': (adjudications.current, ALL),
     'check-inspection-receipt': (adjudications.evaluate, ALL),
+
+    # 邮商异语题签检索处 · 鸟票来信查签条
+    'open-bird-letter': (bird_desk.open_letter, TEAM),
+    'create-bird-letter': (bird_desk.open_letter, TEAM),
+    'register-bird-letter': (bird_desk.open_letter, TEAM),
+    'submit-bird-letter': (bird_desk.open_letter, TEAM),
+    'open-bird-slip': (bird_desk.open_letter, TEAM),
+    'create-bird-slip': (bird_desk.open_letter, TEAM),
+    'open-search-slip': (bird_desk.open_letter, TEAM),
+    'issue-bird-slip': (bird_desk.open_letter, TEAM),
+    'open-letter-slip': (bird_desk.open_letter, TEAM),
+    'bird-letter-open': (bird_desk.open_letter, TEAM),
+    'get-bird-letter': (bird_desk.get_letter, ALL),
+    'read-bird-letter': (bird_desk.get_letter, ALL),
+    'report-bird-letter': (bird_desk.get_letter, ALL),
+    'inspect-bird-letter': (bird_desk.get_letter, ALL),
+    'bird-letter-record': (bird_desk.get_letter, ALL),
+    'get-bird-slip': (bird_desk.get_letter, ALL),
+    'read-bird-slip': (bird_desk.get_letter, ALL),
+    'inspect-bird-slip': (bird_desk.get_letter, ALL),
+    'get-search-slip': (bird_desk.get_letter, ALL),
+    'bird-letter-read': (bird_desk.get_letter, ALL),
+    'find-bird-name': (bird_desk.find_name, ALL),
+    'search-bird-name': (bird_desk.find_name, ALL),
+    'query-bird-name': (bird_desk.find_name, ALL),
+    'find-bird-label': (bird_desk.find_name, ALL),
+    'search-bird-label': (bird_desk.find_name, ALL),
+    'lookup-bird-name': (bird_desk.find_name, ALL),
+    'bird-name-search': (bird_desk.find_name, ALL),
+    'find-bird': (bird_desk.find_name, ALL),
+    'search-bird': (bird_desk.find_name, ALL),
+    'register-bird-rename': (bird_desk.register_rename, TEAM),
+    'record-bird-rename': (bird_desk.register_rename, TEAM),
+    'rename-bird-name': (bird_desk.register_rename, TEAM),
+    'register-bird-name-change': (bird_desk.register_rename, TEAM),
+    'bird-rename': (bird_desk.register_rename, TEAM),
+    'revise-bird-name': (bird_desk.register_rename, TEAM),
+    'get-bird-label': (bird_desk.get_label, ALL),
+    'browse-bird-label': (bird_desk.browse_labels, ALL),
+    'revisions-bird-label': (bird_desk.label_revisions, TEAM),
+    'get-bird-name': (bird_desk.get_bird_name, ALL),
+    'browse-bird-name': (bird_desk.browse_bird_names, ALL),
+    'revisions-bird-name': (bird_desk.bird_name_revisions, TEAM),
+    'get-bird-translation': (bird_desk.get_bird_translation, ALL),
+    'browse-bird-translation': (bird_desk.browse_bird_translations, ALL),
+    'revisions-bird-translation': (bird_desk.bird_translation_revisions, TEAM),
+    'browse-bird-letter': (bird_desk.browse_letters, ALL),
+    'list-bird-letters': (bird_desk.browse_letters, ALL),
+    # 更通用的“来信/签条”命名别名，指向同一幂等工作流。
+    'open-letter': (bird_desk.open_letter, TEAM),
+    'create-letter': (bird_desk.open_letter, TEAM),
+    'register-letter': (bird_desk.open_letter, TEAM),
+    'submit-letter': (bird_desk.open_letter, TEAM),
+    'issue-letter': (bird_desk.open_letter, TEAM),
+    'open-bird-inquiry': (bird_desk.open_letter, TEAM),
+    'create-search-slip': (bird_desk.open_letter, TEAM),
+    'register-search-slip': (bird_desk.open_letter, TEAM),
+    'search-slip-record': (bird_desk.get_letter, ALL),
+    'open-search-slip-letter': (bird_desk.open_letter, TEAM),
+    'get-letter': (bird_desk.get_letter, ALL),
+    'read-letter': (bird_desk.get_letter, ALL),
+    'inspect-letter': (bird_desk.get_letter, ALL),
+    'letter-record': (bird_desk.get_letter, ALL),
+    'get-bird-inquiry': (bird_desk.get_letter, ALL),
+    'check-bird-slip': (bird_desk.get_letter, ALL),
+    'update-bird-name': (bird_desk.register_rename, TEAM),
+    'record-name-change': (bird_desk.register_rename, TEAM),
+    'register-name-change': (bird_desk.register_rename, TEAM),
+    'change-bird-name': (bird_desk.register_rename, TEAM),
+    'apply-bird-rename': (bird_desk.register_rename, TEAM),
+    'submit-bird-rename': (bird_desk.register_rename, TEAM),
+    'invalidate-bird-translation': (bird_desk.reconcile_translations, TEAM),
+    'reconcile-bird-translations': (bird_desk.reconcile_translations, TEAM),
+    'refresh-bird-translations': (bird_desk.reconcile_translations, TEAM),
 }
 
 # Mutable evidence, revocations and revisions must be checked on every request.
 NO_REPLAY = frozenset(OPERATIONS)
+
+
+def worker_once(conn):
+    # 鸟桌目前没有后台过期任务；保留与 runtime.services.work 的对接点。
+    return None
